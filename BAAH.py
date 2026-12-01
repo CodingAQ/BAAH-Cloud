@@ -41,6 +41,9 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
     import psutil
     from modules.utils import subprocess_run, time, disconnect_this_device, sleep, check_connect, open_app, close_app, get_now_running_app, screenshot, click, check_app_running, subprocess, create_notificationer, EmulatorBlockError, istr, EN, CN, check_if_process_exist, _is_PC_app, get_screenshot_cv_data,return_now_activate_pipeline, enter_PC_APP_edit_mode, quit_PC_APP_edit_mode
     from modules.configs.multiserverSettings import is_server_type_in_group, MultiServerType
+    # [BAAH-CLOUD-MOD] run_until 超时自动截图（诊断用），须在任务模块导入前安装
+    from modules.utils.debug_capture import install as _install_runfail_capture
+    _install_runfail_capture()
     from modules.AllTask.myAllTask import my_AllTask
     from define_actions import FlowActionGroup
 
