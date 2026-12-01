@@ -48,6 +48,7 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
     from modules.utils import get_config_adb_path
     from modules.utils.game_env import is_cloud_mode, is_cloud_streaming
     from modules.utils.adb_cleanup import kill_all_apps
+    from modules.utils.baah_exceptions import CloudStreamInterruptError
 
     def print_BAAH_info():
         logging.info("+" + "BAAH".center(80, "=") + "+")
