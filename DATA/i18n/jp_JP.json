@@ -35,6 +35,7 @@
     "task_event_recap": "イベント一括攻略",
     "task_daily_free_award":"毎日の無料報酬",
     "task_attendance": "統合出席簿",
+    "task_battlepass": "バトルパス",
 
     "setting_emulator": "エミュレータ設定",
     "setting_server": "サーバー設定",
@@ -394,6 +395,8 @@
     "gui_new_update": "New update",
     "gui_diamond": "青輝石",
     "gui_credit": "クレジット",
+    "config_enable_169_compatibility_mode": "16:9汎用アスペクト比互換モードを有効にしますか？予期せぬスクリプトの失敗を引き起こす可能性があります。（実験的）",
+    "config_wait_sec_after_emulator_on": "エミュレータ／ゲームプログラム起動後の待機時間（秒）",
 
     "config_server_jp": "日本サーバー",
     "config_server_cn": "中国公式サーバー",

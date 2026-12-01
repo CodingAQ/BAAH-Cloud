@@ -1,16 +1,16 @@
-myversion = "2.5.8"
+myversion = "2.5.16"
 mychangelog = """
 
 # Feat
 
-适配国际服新版本（11.5）大决战 | Adapt to the new version (11.5) of the international server on Grand Assault
+增加模拟器启动后等待时间的设置输入框 | Add input for waiting time for emulator launched
 
-添加 PC端加速器截图模式 | Add PC accelerator screenshot mode
+# Fix
 
-添加 GUI 自定义背景图片，请前往 BAAH-其他设置 页面进行设置 | Add custom background image, go BAAH-other settings page to set it
+修复活动关卡通关后奖励页面停顿出现导致任务卡在翻关卡流程的问题 | Fix the event level quest task blocked due to the delay display of reward popup after one level passed
 
 # Update
 
-更新 GUI 提示与英文支持 | Update GUI prompt and English support (#435)
+模拟器设置页面并入每日脚本页签组 | Move emulator setting page into daily task setting tab group
 
 """

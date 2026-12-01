@@ -34,7 +34,8 @@
     "task_oneclick_raid":"一键扫荡",
     "task_event_recap": "活动一览",
     "task_daily_free_award":"每日免费奖励",
-    "task_attendance": "统合出席簿",
+    "task_attendance": "整合签到/统合出席簿",
+    "task_battlepass": "战斗通行证",
 
     "setting_emulator": "模拟器/游戏程序配置",
     "setting_server": "服务器配置",
@@ -394,6 +395,8 @@
     "gui_new_update": "检测到更新",
     "gui_diamond": "青辉石",
     "gui_credit": "信用点",
+    "config_enable_169_compatibility_mode": "是否开启16:9通用画面比例兼容模式，这可能会导致预期之外的脚本失败（实验性）",
+    "config_wait_sec_after_emulator_on": "启动模拟器/游戏程序后等待完全启动的时间(秒)",
 
     "config_server_jp": "日服（日语）",
     "config_server_cn": "国服官服（简中）",

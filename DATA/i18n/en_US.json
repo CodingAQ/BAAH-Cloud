@@ -35,6 +35,7 @@
     "task_event_recap": "Event Recap",
     "task_daily_free_award":"Daily Free Award",
     "task_attendance": "Attendance",
+    "task_battlepass": "Battle Pass",
 
     "setting_emulator": "Emulator Configuration",
     "setting_server": "Server Configuration",
@@ -394,6 +395,8 @@
     "gui_new_update": "New update available:",
     "gui_diamond": "pyroxene",
     "gui_credit": "credit",
+    "config_enable_169_compatibility_mode": "Whether to enable 16:9 universal aspect ratio compatibility mode. This may lead to unexpected script failures. (Experimental)",
+    "config_wait_sec_after_emulator_on": "Seconds to wait after emulator/game launched",
 
     "config_server_jp": "Japanese Server",
     "config_server_cn": "Chinese Official Server",
