@@ -213,7 +213,9 @@ class Loginin(Task):
             }))
         elif any([click_word in ocr_area([300, 251], [900, 325])[0].strip().lower() for click_word in self.click_keywords]):
             # 识别到一些关键字弹窗后点击空白处关闭这个弹窗
-            click((1250, 40))
+            # [BAAH-CLOUD-MOD] 点空白改用 MAGICPOINT：云游戏每天重置教程弹窗，
+            # 实测点弹窗外空白(MAGICPOINT)可关闭，原右上角(1250,40)无效
+            click(Page.MAGICPOINT)
             logging.info(istr({
                 CN: "关闭无用弹窗",
                 EN: "Close useless popup"
@@ -224,7 +226,8 @@ class Loginin(Task):
                     CN: "点击空白处",
                     EN: "Click blank point"
                 }))
-                click((1250, 40))
+                # [BAAH-CLOUD-MOD] 点空白改用 MAGICPOINT（见上）
+                click(Page.MAGICPOINT)
                 return
             this_screenshot_center = cv_data[height//3:height*2//3, width//3:width*2//3]
             if self.last_screenshot_center is not None:
@@ -235,7 +238,8 @@ class Loginin(Task):
                         CN: "画面长时间无变化，尝试点击空白处",
                         EN: "The screen has not changed for a long time, try to click on a blank area"
                     }))
-                    click((1250, 40))
+                    # [BAAH-CLOUD-MOD] 点空白改用 MAGICPOINT：教程弹窗点外关闭，原(1250,40)无效导致登录阶段超时
+                    click(Page.MAGICPOINT)
             # 初始化/更新中心区域
             self.last_screenshot_center = this_screenshot_center
                 
