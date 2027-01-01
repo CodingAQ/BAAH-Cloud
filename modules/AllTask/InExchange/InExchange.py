@@ -49,12 +49,10 @@ class InExchange(Task):
         # 进入学院交流会页面
         # [BAAH-CLOUD-MOD] 同悬赏通缉：云游戏每天重置教程弹窗，入口判定改用画面变化率
         # （点击生效即算已进入），再用通用的"点空白关闭弹窗"循环收尾，避免被弹窗盖住整页匹配而卡死
-        from modules.utils.task_helpers import click_until_screen_change
-        click_until_screen_change((712, 592), sleeptime=2)
-        caninexchange = self.run_until(
-            lambda: click(Page.MAGICPOINT),
-            lambda: Page.is_page(PageName.PAGE_EXCHANGE),
-        )
+        from modules.utils.task_helpers import enter_page
+        caninexchange = enter_page(lambda: click((712, 592)),
+                                   lambda: Page.is_page(PageName.PAGE_EXCHANGE),
+                                   run_until=self.run_until, click_pos=(712, 592))
         if not caninexchange:
             logging.warn({"zh_CN": "无法打开交换页面，任务退出", "en_US": "Can't open exchange page, task quit"})
             self.back_to_home()

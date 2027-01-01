@@ -90,8 +90,6 @@ class Task:
         can_back_home = False
         # 确保游戏环境就绪（云模式=云游戏串流中；本地=游戏在前台），未就绪则恢复/打开
         ensure_game_ready()
-        if not check_app_running(config.userconfigdict["ACTIVITY_PATH"]):
-            open_app(config.userconfigdict["ACTIVITY_PATH"])
         for i in range(times):
             Task.clear_popup()
             # 有主页图标点击主页图标

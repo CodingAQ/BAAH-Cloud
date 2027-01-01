@@ -50,12 +50,11 @@ class InWanted(Task):
         In_wanted_pos = get_correct_asset(config, AssetMappingKeys.FIGHT_CENTER_WANTED_POS)
         # [BAAH-CLOUD-MOD] 云游戏每天重置教程弹窗：入口判定改用画面变化率（点击生效即算已进入），
         # 再用通用的"点空白关闭弹窗"循环收尾，避免被帮助弹窗盖住整页匹配而卡死
-        from modules.utils.task_helpers import click_until_screen_change
-        click_until_screen_change(In_wanted_pos, sleeptime=2)
-        caninwanted = self.run_until(
-            lambda: click(Page.MAGICPOINT),
+        from modules.utils.task_helpers import enter_page
+        caninwanted = enter_page(
+            lambda: click(In_wanted_pos),
             lambda: Page.is_page(PageName.PAGE_WANTED) or Page.is_page(PageName.PAGE_WANTED_SUB, threshold=0.8),
-        )
+            run_until=self.run_until, click_pos=In_wanted_pos)
         if Page.is_page(PageName.PAGE_WANTED_SUB, threshold=0.8):
             # 点多了，进入到了子页面，此时点击左上角返回一次
             click(Page.TOPLEFTBACK, 1)
