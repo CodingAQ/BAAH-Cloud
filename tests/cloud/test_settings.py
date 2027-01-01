@@ -1,4 +1,6 @@
 import unittest
+import contextlib
+import io
 from modules.cloud.settings import effective_entry, validate_server
 
 
@@ -14,3 +16,12 @@ class SettingsTests(unittest.TestCase):
             effective_entry({"RUN_PLATFORM": "CLOUD_UNKNOWN"})
         with self.assertRaises(ValueError):
             validate_server({"RUN_PLATFORM": "CLOUD_JYS", "SERVER_TYPE": "JP"})
+
+    def test_config_post_parse_uses_custom_entry(self):
+        from modules.configs.MyConfig import MyConfigger
+        cfg = MyConfigger.__new__(MyConfigger)
+        cfg.userconfigdict = {"RUN_PLATFORM": "CLOUD_JYS", "SERVER_TYPE": "CN",
+                              "CLOUD_PLATFORM_ENTRY": "custom.pkg/.Main"}
+        with contextlib.redirect_stdout(io.StringIO()):
+            cfg._check_user_config()
+        self.assertEqual(cfg.userconfigdict["ACTIVITY_PATH"], "custom.pkg/.Main")
