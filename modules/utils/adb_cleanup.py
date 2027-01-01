@@ -67,3 +67,10 @@ def kill_all_apps(use_config=None):
                     'shell', 'input', 'keyevent', '3'])
     logging.info({"zh_CN": f"已结束 {stopped_count} 个应用并回到桌面",
                   "en_US": f"Killed {stopped_count} apps and returned to home screen"})
+
+def cleanup_if_enabled():
+    from modules.utils import _is_PC_app, sleep
+    if not config.userconfigdict.get("KILL_ALL_APPS_WHEN_CONNECT") or _is_PC_app(config.userconfigdict["SERVER_TYPE"]):
+        return
+    sleep(1)
+    kill_all_apps()

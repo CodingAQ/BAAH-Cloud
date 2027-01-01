@@ -17,6 +17,8 @@ notrack_*.py
 /aria2.zip
 /DATA/CRASH_REPORTS/
 tests/*
+!tests/cloud/
+!tests/cloud/**
 !tests/test_notification_and_background.py
 # Byte-compiled / optimized / DLL files
 __pycache__/

@@ -1,4 +1,5 @@
 from modules.configs.settingMaps import *
+from modules.cloud.settings import effective_entry
 
 from time import time
 
@@ -135,7 +136,7 @@ defaultUserDict = {
             "map": lambda x, parsedjson: server2activity[x] if x in server2activity else "com.nexon.bluearchive/.MxUnityPlayerActivity",
         },
         # [CLOUD-MOD] 上游行被改写：云游戏模式下，ACTIVITY_PATH覆写为云平台入口（前台包名监测/打开/关闭游戏都作用于云平台，同PC版的窗口名/进程名机制）
-        "p": lambda val, parsedjson: cloud2entry[parsedjson["RUN_PLATFORM"]] if parsedjson.get("RUN_PLATFORM") in cloud2entry else (server2activity[parsedjson["SERVER_TYPE"]] if parsedjson["SERVER_TYPE"] in server2activity else val)
+        "p": lambda val, parsedjson: effective_entry(parsedjson) if parsedjson.get("RUN_PLATFORM", "LOCAL") != "LOCAL" else (server2activity[parsedjson["SERVER_TYPE"]] if parsedjson["SERVER_TYPE"] in server2activity else val)
     },
     "NEXT_CONFIG" : {"d":""},
     "ADB_PATH":{"d":"./tools/adb/adb.exe"},
@@ -454,6 +455,7 @@ defaultUserDict = {
 # 软件的config里的默认值
 
 defaultSoftwareDict = {
+    "ENABLE_RUN_UNTIL_CAPTURE":{"d":False},
     "LANGUAGE":{"d":"zh_CN", "s":["zh_CN", "en_US"]},
     "DARK_MODE":{"d":"system", "s":["light", "dark", "system"]},
     # "MAIL_USER":{"d":""},  # 弃用
