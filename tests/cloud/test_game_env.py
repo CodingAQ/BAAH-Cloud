@@ -21,3 +21,10 @@ class GameEnvironmentTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 game_env.ensure_game_ready(strict_activity=True)
             opening.assert_called_once_with("game")
+
+    def test_cloud_readiness_is_checked_inside_recovery(self):
+        with patch.object(game_env, "is_cloud_mode", return_value=True), \
+                patch.object(game_env, "is_game_ready", side_effect=PermissionError), \
+                patch("modules.cloud.runtime.recover_game", return_value=4.0) as recover:
+            self.assertEqual(game_env.ensure_game_ready(), 4.0)
+            recover.assert_called_once_with()

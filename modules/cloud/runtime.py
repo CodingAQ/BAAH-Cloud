@@ -48,6 +48,8 @@ def launch_game():
             return True
         if _attempt(config):
             return True
+    except PermissionError as exc:
+        raise CloudStreamInterruptError("云游戏截图或设备访问权限不足，保留现场") from exc
     except (OSError, subprocess.SubprocessError) as exc:
         if _restart_requested:
             raise CloudStreamInterruptError("重启后云游戏仍无法建立") from exc
@@ -62,9 +64,12 @@ def recover_game():
     config = _context()
     validate_server(config.userconfigdict)
     start = time.monotonic()
+    permission_error = None
     try:
         if platform.is_stream_ready():
             return 0.0
+    except PermissionError as exc:
+        permission_error = exc
     except (OSError, subprocess.SubprocessError):
         pass
     attempts = max(0, int(config.userconfigdict.get("CLOUD_RECOVERY_MAX_TIMES", 3)))
@@ -74,11 +79,17 @@ def recover_game():
                 return time.monotonic() - start
             if _attempt(config):
                 return time.monotonic() - start
+            permission_error = None
+        except PermissionError as exc:
+            permission_error = exc
         except (OSError, subprocess.SubprocessError):
+            permission_error = None
             if i == attempts - 1:
                 break
         if i + 1 < attempts:
             time.sleep(3)
+    if permission_error is not None:
+        raise CloudStreamInterruptError("云游戏截图或设备访问权限不足，保留现场") from permission_error
     if _can_restart(config):
         _restart_requested = True
         raise EmulatorBlockError("云游戏恢复失败，请重启模拟器后重试")

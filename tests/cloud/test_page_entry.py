@@ -25,3 +25,20 @@ class PageEntryTests(unittest.TestCase):
         with patch.object(helpers.MU, "click"), patch.object(helpers.MU, "sleep"), \
                 patch.object(helpers.MU, "screenshot"), patch.object(helpers.MU, "get_screenshot_cv_data", return_value=None):
             self.assertFalse(helpers.settle_page_after_entry(times=2, is_target=lambda: True))
+
+    def test_cloud_waits_with_configured_loop_before_settling(self):
+        target = Mock()
+        events = []
+        def configured_wait(click, predicate):
+            self.assertIs(predicate, target)
+            events.append("configured wait")
+            return True
+        def settle(*, is_target):
+            self.assertIs(is_target, target)
+            events.append("settle")
+            return True
+        with patch.object(game_env, "is_cloud_mode", return_value=True), \
+                patch.object(helpers, "click_until_screen_change"), \
+                patch.object(helpers, "settle_page_after_entry", side_effect=settle):
+            self.assertTrue(helpers.enter_page(Mock(), target, run_until=configured_wait, click_pos=(1, 2), settle=True))
+        self.assertEqual(events, ["configured wait", "settle"])

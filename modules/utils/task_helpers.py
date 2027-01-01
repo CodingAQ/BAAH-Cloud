@@ -93,11 +93,15 @@ def enter_page(click_entry, is_target, *, run_until, click_pos=None, settle=Fals
     if not is_cloud_mode():
         return run_until(click_entry, is_target)
     from modules.AllPage.Page import Page
+    changed = False
     if click_pos is not None:
-        click_until_screen_change(click_pos)
+        changed = click_until_screen_change(click_pos)
     elif not run_until(click_entry, is_target):
         return False
     if settle:
+        # Preserve the configured wait budget before the final stability check.
+        wait_action = (lambda: MU.click(Page.MAGICPOINT)) if changed else click_entry
+        run_until(wait_action, is_target)
         return settle_page_after_entry(is_target=is_target)
     return run_until(lambda: MU.click(Page.MAGICPOINT), is_target)
 

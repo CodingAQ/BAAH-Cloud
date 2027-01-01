@@ -20,6 +20,13 @@ def handle_error_mention(e, print_method):
     except Exception as newe:
         print("Error when mention error msg: " + str(newe))
 
+def reload_retry_config(config, *, preserve_restart_count=False):
+    restart_count = config.sessiondict.get("RESTART_EMULATOR_TIMES") if preserve_restart_count else None
+    config.parse_user_config(config.nowuserconfigname)
+    if restart_count is not None:
+        config.sessiondict["RESTART_EMULATOR_TIMES"] = restart_count
+
+
 def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_queue = None):
     """
     运行BAAH核心流程
@@ -665,7 +672,7 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
                 # 记录CURRENT_PERIOD_TASK_INDEX
                 last_period_task_index = config.sessiondict["CURRENT_PERIOD_TASK_INDEX"]
             # 重新加载其他config值
-            config.parse_user_config(config.nowuserconfigname)
+            reload_retry_config(config, preserve_restart_count=is_cloud_mode())
             # 脚本重新运行次数加1
             config.sessiondict["CURRENT_RETRY_TIMES"] = has_rerun_times + 1
             if from_last_break_task:
@@ -684,7 +691,7 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
             # 记录CURRENT_PERIOD_TASK_INDEX
             last_period_task_index = config.sessiondict["CURRENT_PERIOD_TASK_INDEX"]
             # 重新加载其他config值
-            config.parse_user_config(config.nowuserconfigname)
+            reload_retry_config(config, preserve_restart_count=is_cloud_mode())
             # 重新加载CURRENT_PERIOD_TASK_INDEX
             config.sessiondict["CURRENT_PERIOD_TASK_INDEX"] = last_period_task_index
             # 执行BAAH

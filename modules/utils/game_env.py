@@ -27,11 +27,11 @@ def is_game_ready(*, strict_activity=False):
                                    and "webview" not in get_now_running_app().lower())
 
 def ensure_game_ready(*, strict_activity=False):
-    if is_game_ready(strict_activity=strict_activity):
-        return 0.0
     if is_cloud_mode():
         from modules.cloud.runtime import recover_game
         return recover_game()
+    if is_game_ready(strict_activity=strict_activity):
+        return 0.0
     start = time.monotonic()
     open_app(config.userconfigdict["ACTIVITY_PATH"])
     sleep(1.5 if strict_activity else 2)

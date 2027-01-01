@@ -60,3 +60,17 @@ class RuntimeTests(unittest.TestCase):
             self.assertTrue(runtime.launch_game())
             self.assertEqual(runtime.recover_game(), 0)
             attempt.assert_not_called()
+
+    def test_transient_permission_failure_can_recover(self):
+        with patch.object(runtime.platform, "is_stream_ready", side_effect=[PermissionError("capture"), True]), \
+                patch.object(runtime, "_attempt") as attempt:
+            runtime.recover_game()
+            attempt.assert_not_called()
+
+    def test_persistent_permission_failure_does_not_request_restart(self):
+        with patch.object(runtime.platform, "is_stream_ready", side_effect=PermissionError("capture")):
+            with self.assertRaises(CloudStreamInterruptError):
+                runtime.recover_game()
+            self.assertFalse(runtime._restart_requested)
+            with self.assertRaises(CloudStreamInterruptError):
+                runtime.launch_game()
