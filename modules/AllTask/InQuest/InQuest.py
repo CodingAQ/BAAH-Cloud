@@ -41,6 +41,16 @@ class InQuest(Task):
             lambda: click((816, 259)),
             lambda: Page.is_page(PageName.PAGE_QUEST_SEL),
         )
+        # [BAAH-CLOUD-MOD] 云游戏进入任务页的加载过程中会弹教程类弹窗（全屏
+        # 遮罩，出现时点常晚于 pre_condition 的一次性 clear_popup），后续点击
+        # 会被遮罩吃掉、open_popup 的 has_popup 也会把它误判成"面板已打开"。
+        # 这里持续点 (300,2) 关弹窗，直到该点变白（无弹窗且非加载页）且画面
+        # 连续稳定，才继续派发子任务
+        from modules.utils.task_helpers import settle_page_after_entry
+        if not settle_page_after_entry():
+            logging.warn({"zh_CN": "任务页长时间未就绪（可能仍在加载或存在弹窗），跳过本轮任务",
+                          "en_US": "Quest page not settled, skip this round"})
+            return
         if "push-normal" in self.types:
             # 判断配置里的PUSH_NORMAL_QUEST长度是否为0
             if config.userconfigdict['PUSH_NORMAL_QUEST'] != 0:
