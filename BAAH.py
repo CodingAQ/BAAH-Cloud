@@ -14,6 +14,9 @@ def handle_error_mention(e, print_method):
         if "(5," in e:
             print_method("错误提示(pywintypes.error): 请以管理员模式运行BAAH！")
             print_method("Error Mention(pywintypes.error): Please make sure to run BAAH as administrator!")
+        if "1400" in e: 
+            print_method("错误提示(1400): 请以管理员模式运行BAAH！")
+            print_method("Error Mention(1400): Please make sure to run BAAH as administrator!")
     except Exception as newe:
         print("Error when mention error msg: " + str(newe))
 
@@ -129,6 +132,9 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
         """
         if _is_PC_app(config.userconfigdict["SERVER_TYPE"]) or config.userconfigdict["TARGET_EMULATOR_PATH"]:
             wait_sec_after_start = int(config.userconfigdict["WAIT_SEC_AFTER_EMULATOR_START"])
+            if _is_PC_app(config.userconfigdict["SERVER_TYPE"]):
+                # 如果是PC应用，则在启动exe基础等待时间之上加上10s
+                wait_sec_after_start += 10
             try:
                 # 以列表形式传命令行参数
                 logging.info({"zh_CN": "启动模拟器/游戏程序", "en_US": "Starting the emulator/game"})

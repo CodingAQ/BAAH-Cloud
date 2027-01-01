@@ -56,9 +56,22 @@ class Loginin(Task):
                 break
         # 检测是否存在进度条，靠break时右侧的像素点灰度值判断（小于150
         return blue_points
+
+    def close_network_error_popup(self):
+        """登陆时网络不畅会有个重试弹窗，返回是否触发了点击"""
+        # 目前只在国服看到了，是类似账号框架的弹窗，而不是游戏UI风格弹窗
+        if is_server_type_in_group(config, MultiServerType.CNGroup):
+            if ocr_area((699, 390), (789, 425), ocr_lang=OCR_LANG.ZHS)[0].strip() == "重试":
+                logging.info(istr({
+                    CN: "检测到网络不畅弹窗，尝试点击重试按钮",
+                    EN: "Detect network error popup, try to click the retry button"
+                }))
+                click((int((699+789)/2), int((390+425)/2)))
+                return True
+        return False
         
     def close_activity_event_popup(self):
-        """关闭登陆时的活动弹窗"""
+        """关闭登陆时的活动弹窗,返回是否触发了点击"""
         # 判断关键区域
         event_check_region = get_correct_asset(config, AssetMappingKeys.LOGIN_EVENT_CHECK_REGION)
         event_button_text = ocr_area(*event_check_region)[0].strip().lower()
@@ -71,6 +84,7 @@ class Loginin(Task):
                 EN: "STEAM,Try to click the close button in the upper right corner of the event popup位置"
             }))
             click(event_close_pos)
+            return True
         if any([eachv in event_button_text for eachv in ["√", "v", "y", "r"]]):
             logging.info(istr({
                 CN: "检测到活动弹窗，点击左下角勾选框",
@@ -79,6 +93,33 @@ class Loginin(Task):
             click(get_correct_asset(config, AssetMappingKeys.LOGIN_EVENT_CHECKBOX_POS))
             return True
         return False
+
+    def close_agreement_popup(self):
+        """同意用户协议，返回是否发生了点击"""
+        clicked = False
+        if is_server_type_in_group(config, MultiServerType.CNGroup):
+            if ocr_area((682, 480), (720, 502), ocr_lang=OCR_LANG.ZHS)[0].strip()=="同意":
+                # 用户协议
+                click((int((682+720)/2), int((480+502)/2)))
+                clicked = True
+        if is_server_type_in_group(config, MultiServerType.JPSingle):
+            # 日服模拟器全屏协议通知
+            if ocr_area([703, 645], [770, 686], ocr_lang=OCR_LANG.ZHS)[0].strip()=="同意":
+                # 用户协议
+                click((int((703+770)/2), int((645+686)/2)))
+                clicked = True
+        if is_server_type_in_group(config, MultiServerType.PC_EXE_JPSingle):
+            # 日服PC半屏协议通知
+            if ocr_area([654, 472], [717, 498], ocr_lang=OCR_LANG.ZHS)[0].strip()=="同意":
+                # 用户协议
+                click((int((654+717)/2), int((472+498)/2)))
+                clicked = True
+        if clicked:
+            logging.info(istr({
+                CN: "点击同意按钮",
+                EN: "Click agreement button"
+            }))
+        return clicked
             
      
     def pre_condition(self) -> bool:
@@ -145,16 +186,15 @@ class Loginin(Task):
                 filter_item_box = ocr_list[0][2]
                 click(((filter_item_box[0][0] + filter_item_box[1][0]) // 2, (filter_item_box[0][1] + filter_item_box[1][1]) // 2),
                     sleeptime=5)
-        # 游戏环境未就绪（云模式=云游戏中断；本地=游戏未在前台），恢复/打开游戏
-        elif not is_game_ready():
-            # 减免恢复耗时，避免一次恢复吃掉登录超时预算
+            return
+        # [BAAH-CLOUD-MOD] 游戏环境未就绪时恢复，并减免恢复耗时。
+        if not is_game_ready():
             self.task_start_time += ensure_game_ready()
             screenshot()
-
+            return
         # 大更新
-        elif match(popup_pic(PopupName.POPUP_UPDATE_APP), threshold=0.8):
+        if match(popup_pic(PopupName.POPUP_UPDATE_APP), threshold=0.8):
             if is_cloud_mode():
-                # 云游戏在云端更新，本地安装/更新流程不适用
                 raise Exception(istr({
                     CN: "云游戏模式下不支持游戏包体更新流程，游戏更新由云平台负责，请重启脚本重试",
                     EN: "Package update is not supported in cloud game mode, the game update is handled by the cloud platform, please restart the script"
@@ -170,29 +210,34 @@ class Loginin(Task):
                     CN: "检测到新版本，未开启游戏包体更新，请手动更新",
                     EN: "New version detected, auto update is not enabled, please update manually"
                 }))
-        elif match(button_pic(ButtonName.BUTTON_CONFIRMB)):
+            return
+        if match(button_pic(ButtonName.BUTTON_CONFIRMB)):
             # 点掉确认按钮
             click(button_pic(ButtonName.BUTTON_CONFIRMB))
-        elif match(button_pic(ButtonName.BUTTON_USER_AGREEMENT)):
-            # 用户协议
-            click(button_pic(ButtonName.BUTTON_USER_AGREEMENT))
-        elif match(button_pic(ButtonName.BUTTON_QUIT_LAST)):
+            return
+        if self.close_agreement_popup():
+            # 同意协议
+            return
+        if match(button_pic(ButtonName.BUTTON_QUIT_LAST)):
             # 点掉放弃上次战斗进度按钮
             click(button_pic(ButtonName.BUTTON_QUIT_LAST))
-        elif match(button_pic(ButtonName.BUTTON_LOGIN_BILI)) and is_server_type_in_group(config, MultiServerType.CNBiliSingle):
+            return
+        if ocr_area((622, 380), (660, 404), ocr_lang=OCR_LANG.ZHS)[0].strip()=="登录" and is_server_type_in_group(config, MultiServerType.CNGroup):
             # 点掉B站登录按钮
             # 防止点到上方横幅右侧切换账号按钮，这里睡4s等待横幅消失
-            click(button_pic(ButtonName.BUTTON_LOGIN_BILI), sleeptime=4)
-        elif self.has_bili_login_banner() and is_server_type_in_group(config, MultiServerType.CNBiliSingle):
+            click((int((622+660)/2), int((380+404)/2)), sleeptime=4)
+            return
+        if self.has_bili_login_banner() and is_server_type_in_group(config, MultiServerType.CNBiliSingle):
             # 如果出现B站登录横幅，睡2s等待横幅消失
             logging.info(istr({
                 CN: "等待B站登录横幅消失",
                 EN: "Waiting for the Bilibili login banner to disappear"
             }))
             sleep(2)
-        elif self.close_activity_event_popup():
-            pass
-        elif ocr_area([36, 626], [94, 652], ocr_lang = OCR_LANG.ZHS)[0].strip() == "菜单" or ocr_area([36, 626], [94, 652])[0].strip().lower() == "menu":
+            return
+        if self.close_network_error_popup():
+            return
+        if ocr_area([36, 626], [94, 652], ocr_lang = OCR_LANG.ZHS)[0].strip() == "菜单" or ocr_area([36, 626], [94, 652])[0].strip().lower() == "menu":
             # 检测游戏加载前左下角的菜单字样
             self.meet_login_page = True
             # 执行用户定义的登录界面执行流程
@@ -211,7 +256,13 @@ class Loginin(Task):
                 CN: "点击空白处让游戏加载",
                 EN: "Click on a blank area to let the game load"
             }))
-        elif any([click_word in ocr_area([300, 251], [900, 325])[0].strip().lower() for click_word in self.click_keywords]):
+            return
+        if self.close_activity_event_popup():
+            # 识别活动整屏的逻辑放到登录界面的判断之后
+            # 该方法可能会点击左下角的 “不再显示”勾选框，或者点击右上角的关闭按钮
+            # 为了避免点到登录界面的左下角“更换账号”按钮，需要在登录界面之后再判断活动弹窗
+            return
+        if any([click_word in ocr_area([300, 251], [900, 325])[0].strip().lower() for click_word in self.click_keywords]):
             # 识别到一些关键字弹窗后点击空白处关闭这个弹窗
             # [BAAH-CLOUD-MOD] 点空白改用 MAGICPOINT：云游戏每天重置教程弹窗，
             # 实测点弹窗外空白(MAGICPOINT)可关闭，原右上角(1250,40)无效
@@ -220,28 +271,29 @@ class Loginin(Task):
                 CN: "关闭无用弹窗",
                 EN: "Close useless popup"
             }))
-        else:
-            if self.meet_login_page:
+            return
+
+        if self.meet_login_page:
+            logging.info(istr({
+                CN: "点击空白处",
+                EN: "Click blank point"
+            }))
+            click((1250, 40))
+            return
+        this_screenshot_center = cv_data[height//3:height*2//3, width//3:width*2//3]
+        if self.last_screenshot_center is not None:
+            # 如果这次中心区域和上次一样，说明画面没有变化，可能卡住了，点击空白处
+            similar = 1 - np.sum(np.abs(this_screenshot_center - self.last_screenshot_center)) / np.sum(this_screenshot_center)
+            if similar > 0.99:
                 logging.info(istr({
-                    CN: "点击空白处",
-                    EN: "Click blank point"
+                    CN: "画面长时间无变化，尝试点击空白处",
+                    EN: "The screen has not changed for a long time, try to click on a blank area"
                 }))
-                # [BAAH-CLOUD-MOD] 点空白改用 MAGICPOINT（见上）
+                # [BAAH-CLOUD-MOD] 云游戏教程弹窗点外关闭。
                 click(Page.MAGICPOINT)
                 return
-            this_screenshot_center = cv_data[height//3:height*2//3, width//3:width*2//3]
-            if self.last_screenshot_center is not None:
-                # 如果这次中心区域和上次一样，说明画面没有变化，可能卡住了，点击空白处
-                similar = 1 - np.sum(np.abs(this_screenshot_center - self.last_screenshot_center)) / np.sum(this_screenshot_center)
-                if similar > 0.99:
-                    logging.info(istr({
-                        CN: "画面长时间无变化，尝试点击空白处",
-                        EN: "The screen has not changed for a long time, try to click on a blank area"
-                    }))
-                    # [BAAH-CLOUD-MOD] 点空白改用 MAGICPOINT：教程弹窗点外关闭，原(1250,40)无效导致登录阶段超时
-                    click(Page.MAGICPOINT)
-            # 初始化/更新中心区域
-            self.last_screenshot_center = this_screenshot_center
+        # 初始化/更新中心区域
+        self.last_screenshot_center = this_screenshot_center
                 
      
     def on_run(self) -> None:
@@ -265,4 +317,4 @@ class Loginin(Task):
 
      
     def post_condition(self) -> bool:
-        return match(popup_pic(PopupName.POPUP_LOGIN_FORM)) or match(popup_pic(PopupName.POPUP_LOGIN_FORM_STEAM)) or Page.is_page(PageName.PAGE_HOME)
+        return (match(popup_pic(PopupName.POPUP_LOGIN_FORM)) or match(popup_pic(PopupName.POPUP_LOGIN_FORM_STEAM)) or Page.is_page(PageName.PAGE_HOME))
