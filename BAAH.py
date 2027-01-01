@@ -20,6 +20,13 @@ def handle_error_mention(e, print_method):
     except Exception as newe:
         print("Error when mention error msg: " + str(newe))
 
+def reload_retry_config(config, *, preserve_restart_count=False):
+    restart_count = config.sessiondict.get("RESTART_EMULATOR_TIMES") if preserve_restart_count else None
+    config.parse_user_config(config.nowuserconfigname)
+    if restart_count is not None:
+        config.sessiondict["RESTART_EMULATOR_TIMES"] = restart_count
+
+
 def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_queue = None):
     """
     运行BAAH核心流程
@@ -36,6 +43,8 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
     
     from modules.utils.log_utils import logging
     logging.set_log_queue(msg_queue)
+    from modules.utils.game_env import reset_cloud_runtime
+    reset_cloud_runtime()
 
     # ============= Import =============
 
@@ -46,14 +55,14 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
     from modules.configs.multiserverSettings import is_server_type_in_group, MultiServerType
     # [BAAH-CLOUD-MOD] run_until 超时自动截图（诊断用），须在任务模块导入前安装
     from modules.utils.debug_capture import install as _install_runfail_capture
-    _install_runfail_capture()
+    _install_runfail_capture(config.softwareconfigdict.get("ENABLE_RUN_UNTIL_CAPTURE", False))
     from modules.AllTask.myAllTask import my_AllTask
     from define_actions import FlowActionGroup
 
     # [BAAH-CLOUD-MOD] 云游戏相关导入独立成行，不混入上方上游的 import 括号列表（降低合并冲突面）
     from modules.utils import get_config_adb_path
-    from modules.utils.game_env import is_cloud_mode, is_cloud_streaming
-    from modules.utils.adb_cleanup import kill_all_apps
+    from modules.utils.game_env import (is_cloud_mode, launch_game, reset_cloud_runtime, notify_cloud_interrupt)
+    from modules.utils.adb_cleanup import cleanup_if_enabled
     from modules.utils.baah_exceptions import CloudStreamInterruptError
 
     def print_BAAH_info():
@@ -227,13 +236,11 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
         """
         检查adb连接
         """
-        # 检查adb路径是否存在，避免后面报难以理解的WinError 2
-        adb_path = get_config_adb_path()
-        if not os.path.exists(adb_path):
-            raise Exception(istr({
-                CN: f"adb路径不存在: {adb_path}，请检查配置里的ADB_PATH设置",
-                EN: f"adb path not found: {adb_path}, please check the ADB_PATH setting in the config"
-            }))
+        if not _is_PC_app(config.userconfigdict["SERVER_TYPE"]):
+            import shutil
+            adb_path = get_config_adb_path()
+            if not (os.path.isfile(adb_path) or shutil.which(adb_path)):
+                raise FileNotFoundError(f"ADB_PATH not found: {adb_path}")
         # 检查adb连接
         if not config.userconfigdict['ADB_DISABLE_AUTO_DISCONNECT']:
             disconnect_this_device()
@@ -252,22 +259,6 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
             # 提醒用户启动BAAH时，不要启动模拟器
             raise Exception("检测到启动BAAH前 端口已被占用，但BAAH无法连接至该端口。上次模拟器可能未被正常关闭，请在启动BAAH前关闭模拟器")
         raise Exception("adb连接失败, 请检查配置里的adb端口")
-
-    def BAAH_kill_all_apps():
-        """
-        连接模拟器后，结束所有已打开的应用并回到桌面
-        """
-        if not config.userconfigdict["KILL_ALL_APPS_WHEN_CONNECT"]:
-            logging.info({"zh_CN": "未开启连接时结束所有应用，跳过清理",
-                          "en_US": "Kill all apps when connect is not enabled, skip cleaning"})
-            return
-        if _is_PC_app(config.userconfigdict["SERVER_TYPE"]):
-            logging.info({"zh_CN": "PC版本跳过结束应用", "en_US": "PC version skip killing apps"})
-            return
-        logging.info({"zh_CN": "连接模拟器成功，1秒后结束所有已打开的应用",
-                      "en_US": "Emulator connected, kill all opened apps in 1 second"})
-        sleep(1)
-        kill_all_apps()
 
     # def _do_user_defined_action(activity_name, action_list):
     #     """执行用户定义的点击坐标或图片序列"""
@@ -330,31 +321,7 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
         打开游戏
         """
         if is_cloud_mode():
-            # 云游戏模式：打开云平台APP并启动云游戏，等待串流建立
-            # 此时 ACTIVITY_PATH 已被config解析为云平台入口
-            logging.info(istr({
-                CN: "检测到云游戏模式，启动云平台并进入游戏",
-                EN: "Cloud game mode detected, starting the cloud platform and entering the game"
-            }))
-            # 校验区服：云平台支持的游戏区服有限制（由 settingMaps.cloud2server_limit 配置，空=不限制）
-            from modules.configs.settingMaps import cloud2server_limit, get_cloud_platform_config
-            platform_name = config.userconfigdict["RUN_PLATFORM"]
-            server_limit = get_cloud_platform_config(cloud2server_limit, platform_name, [])
-            if server_limit and config.userconfigdict["SERVER_TYPE"] not in server_limit:
-                raise Exception(istr({
-                    CN: f"{platform_name} 仅支持 {'/'.join(server_limit)}，请修改区服设置",
-                    EN: f"{platform_name} only supports  {'/'.join(server_limit)}, please change the server setting"
-                }))
-            if is_cloud_streaming():
-                logging.info(istr({
-                    CN: "检测到云游戏已在串流中，跳过启动",
-                    EN: "Cloud game is already streaming, skip launching"
-                }))
-                return True
-            # 串流中断后（如模拟器重启）重新走一遍启动流程
-            from modules.AllTask.EnterGame.OpenCloudGame import launch_cloud_game
-            launch_cloud_game()
-            return True
+            return launch_game()
         if check_app_running(config.userconfigdict['ACTIVITY_PATH']):
             logging.info({"zh_CN": "检测到游戏已经在运行", "en_US": "Detected that the game is already running"})
             return True
@@ -705,7 +672,7 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
                 # 记录CURRENT_PERIOD_TASK_INDEX
                 last_period_task_index = config.sessiondict["CURRENT_PERIOD_TASK_INDEX"]
             # 重新加载其他config值
-            config.parse_user_config(config.nowuserconfigname)
+            reload_retry_config(config, preserve_restart_count=is_cloud_mode())
             # 脚本重新运行次数加1
             config.sessiondict["CURRENT_RETRY_TIMES"] = has_rerun_times + 1
             if from_last_break_task:
@@ -724,7 +691,7 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
             # 记录CURRENT_PERIOD_TASK_INDEX
             last_period_task_index = config.sessiondict["CURRENT_PERIOD_TASK_INDEX"]
             # 重新加载其他config值
-            config.parse_user_config(config.nowuserconfigname)
+            reload_retry_config(config, preserve_restart_count=is_cloud_mode())
             # 重新加载CURRENT_PERIOD_TASK_INDEX
             config.sessiondict["CURRENT_PERIOD_TASK_INDEX"] = last_period_task_index
             # 执行BAAH
@@ -749,7 +716,7 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
                 BAAH_start_emulator()
                 BAAH_check_adb_connect()
                 # [BAAH-CLOUD-MOD] 连接模拟器后先清掉残留应用（云平台等），再启动加速器/云平台
-                BAAH_kill_all_apps()
+                cleanup_if_enabled()
                 if not is_server_type_in_group(config, MultiServerType.PCGroup):
                     # 模拟器的ba，先启动模拟器程序再开加速器
                     BAAH_start_VPN()
@@ -782,8 +749,6 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
                     }))
                 # sessionstorage里重启次数加1
                 store_restart_times = config.sessiondict["RESTART_EMULATOR_TIMES"] + 1
-                # 保存云游戏降级标记（重启模拟器后云游戏仍恢复失败则抛云游戏中断异常）
-                store_cloud_restarted_flag = config.sessiondict.get("CLOUD_RESTARTED_FLAG", False)
                 logging.info(istr({
                     CN: "关闭应用",
                     EN: "Close the app"
@@ -802,8 +767,6 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
                 # 重新加载其他config值，覆盖模拟器重启次数到sessiondict
                 config.parse_user_config(config.nowuserconfigname)
                 config.sessiondict["RESTART_EMULATOR_TIMES"] = store_restart_times
-                # 回填云游戏降级标记
-                config.sessiondict["CLOUD_RESTARTED_FLAG"] = store_cloud_restarted_flag
                 # 防止重复调用precommand
                 BAAH_main(run_precommand=False)
 
@@ -815,14 +778,11 @@ def BAAH_core_process(reread_config_name = None, must_auto_quit = False, msg_que
             }))
             handle_error_mention(str(csie), logging.warn)
             logging.save_custom_log_file()
-            config.append_noti_sentence(key="CLOUD_STREAM_INTERRUPT", sentence=istr({
-                CN: "云游戏恢复失败，任务中断",
-                EN: "Cloud game recovery failed, tasks interrupted"
-            }))
+            notify_cloud_interrupt(config)
             print_BAAH_finish()
             # 保留断点自动重跑；未配置自动重跑则按错误流程收尾
-            if config.userconfigdict["RETRY_WHEN_ERROR"] > 0:
-                continue_redo_tasks(consider_retry_config=True)
+            if config.userconfigdict["RETRY_WHEN_ERROR"] > config.sessiondict.get("CURRENT_RETRY_TIMES", 0):
+                return continue_redo_tasks(consider_retry_config=True)
             BAAH_auto_quit(meet_error=True)
 
         # 最外层的except捕获正常运行过程中的错误 以及 模拟器重启次数达到最大值的错误

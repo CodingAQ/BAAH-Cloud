@@ -11,7 +11,7 @@ from modules.utils.log_utils import logging
 
 from modules.utils import click, swipe, match, page_pic, button_pic, popup_pic, sleep, check_app_running, open_app, config, screenshot, EmulatorBlockError, istr, CN, EN, match_pixel, OCR_LANG, ocr_area, get_screenshot_cv_data, is_server_type_in_group, MultiServerType, get_correct_asset, AssetMappingKeys
 
-from modules.utils.game_env import is_cloud_mode, is_game_ready, ensure_game_ready
+from modules.utils.game_env import is_cloud_mode, ensure_game_ready, supports_package_update
 
 from modules.AllTask.EnterGame.GameUpdate import GameUpdate
 
@@ -188,13 +188,14 @@ class Loginin(Task):
                     sleeptime=5)
             return
         # [BAAH-CLOUD-MOD] 游戏环境未就绪时恢复，并减免恢复耗时。
-        if not is_game_ready():
-            self.task_start_time += ensure_game_ready()
+        elapsed = ensure_game_ready()
+        if elapsed:
+            self.task_start_time += elapsed
             screenshot()
             return
         # 大更新
         if match(popup_pic(PopupName.POPUP_UPDATE_APP), threshold=0.8):
-            if is_cloud_mode():
+            if not supports_package_update():
                 raise Exception(istr({
                     CN: "云游戏模式下不支持游戏包体更新流程，游戏更新由云平台负责，请重启脚本重试",
                     EN: "Package update is not supported in cloud game mode, the game update is handled by the cloud platform, please restart the script"
@@ -266,7 +267,7 @@ class Loginin(Task):
             # 识别到一些关键字弹窗后点击空白处关闭这个弹窗
             # [BAAH-CLOUD-MOD] 点空白改用 MAGICPOINT：云游戏每天重置教程弹窗，
             # 实测点弹窗外空白(MAGICPOINT)可关闭，原右上角(1250,40)无效
-            click(Page.MAGICPOINT)
+            click(Page.MAGICPOINT if is_cloud_mode() else (1250, 40))
             logging.info(istr({
                 CN: "关闭无用弹窗",
                 EN: "Close useless popup"
@@ -290,7 +291,7 @@ class Loginin(Task):
                     EN: "The screen has not changed for a long time, try to click on a blank area"
                 }))
                 # [BAAH-CLOUD-MOD] 云游戏教程弹窗点外关闭。
-                click(Page.MAGICPOINT)
+                click(Page.MAGICPOINT if is_cloud_mode() else (1250, 40))
                 return
         # 初始化/更新中心区域
         self.last_screenshot_center = this_screenshot_center

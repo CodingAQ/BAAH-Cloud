@@ -28,7 +28,7 @@ SCREEN_CHANGE_THRESHOLD = 0.8
 PAGE_STABLE_THRESHOLD = 0.95
 
 
-def settle_page_after_entry(times=9, sleeptime=2.0, threshold=PAGE_STABLE_THRESHOLD):
+def settle_page_after_entry(times=9, sleeptime=2.0, threshold=PAGE_STABLE_THRESHOLD, *, is_target):
     """
     [BAAH-CLOUD-MOD] 进入页面后的"关弹窗 + 等加载完成"通用收尾。
 
@@ -72,19 +72,38 @@ def settle_page_after_entry(times=9, sleeptime=2.0, threshold=PAGE_STABLE_THRESH
             stable = False
         if white and prev_white and stable:
             ready_rounds += 1
-            if ready_rounds >= 2:
+            if ready_rounds >= 2 and is_target():
                 return True
         else:
             ready_rounds = 0
         prev = cur
         prev_white = white
-    if white:
+    if white and is_target():
         MU.logging.warn({
             "zh_CN": "页面就绪检测超时但 MAGICPOINT 已为白色，视为就绪继续",
             "en_US": "Page settle check timed out but MAGICPOINT is white, treat as ready"
         })
         return True
     return False
+
+
+def enter_page(click_entry, is_target, *, run_until, click_pos=None, settle=False):
+    """Use the upstream loop locally; cloud navigation verifies the destination."""
+    from modules.utils.game_env import is_cloud_mode
+    if not is_cloud_mode():
+        return run_until(click_entry, is_target)
+    from modules.AllPage.Page import Page
+    changed = False
+    if click_pos is not None:
+        changed = click_until_screen_change(click_pos)
+    elif not run_until(click_entry, is_target):
+        return False
+    if settle:
+        # Preserve the configured wait budget before the final stability check.
+        wait_action = (lambda: MU.click(Page.MAGICPOINT)) if changed else click_entry
+        run_until(wait_action, is_target)
+        return settle_page_after_entry(is_target=is_target)
+    return run_until(lambda: MU.click(Page.MAGICPOINT), is_target)
 
 
 def click_until_screen_change(click_pos, times=9, sleeptime=2.0, threshold=SCREEN_CHANGE_THRESHOLD):

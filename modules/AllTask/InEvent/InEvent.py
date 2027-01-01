@@ -95,29 +95,9 @@ class InEvent(Task):
         """
         判断页面是否是一个有效的活动页面
         """
-        # 判断是否是在ba游戏里
-        if not is_game_ready():
-            # 游戏环境未就绪（云模式下=云游戏中断）：先恢复游戏环境
-            logging.warn({"zh_CN": "游戏环境未就绪，尝试恢复", "en_US": "Game environment not ready, try to recover"})
-            ensure_game_ready()
-            if not is_game_ready():
-                # 恢复后仍未就绪，保持原有失败语义（云模式恢复失败会由恢复函数自行抛降级异常，一般走不到这里）
-                logging.error({"zh_CN": "重新进入游戏失败", "en_US": "Failed to re-enter the game"})
-                raise Exception("重新进入游戏失败")
-            screenshot()  # 恢复后重新截图供后续判断
-        elif not is_cloud_mode() and (not check_app_running(config.userconfigdict['ACTIVITY_PATH']) or get_now_running_app_entrance_activity() != \
-                config.userconfigdict['ACTIVITY_PATH'] or "webview" in get_now_running_app().lower()):
-            logging.warn({"zh_CN": "跳转出了游戏，尝试重新进入游戏",
-                          "en_US": "Try to re-enter the game after jumping out of the game"})
-            open_app(config.userconfigdict['ACTIVITY_PATH'])
-            sleep(1.5)
-            if not check_app_running(
-                    config.userconfigdict['ACTIVITY_PATH']) or get_now_running_app_entrance_activity() != \
-                    config.userconfigdict['ACTIVITY_PATH'] or "webview" in get_now_running_app().lower():
-                logging.error({"zh_CN": "重新进入游戏失败", "en_US": "Failed to re-enter the game"})
-                raise Exception("重新进入游戏失败")
-            logging.info({"zh_CN": "重新进入游戏成功", "en_US": "Successfully re-entered the game"})
-            screenshot()  # 截图让后面继续判断
+        elapsed = ensure_game_ready(strict_activity=True)
+        if elapsed:
+            screenshot()
         if not Page.is_page(PageName.PAGE_EVENT):
             # 可能首次进入活动，有活动剧情
             SkipStory(pre_times=5).run()

@@ -1,6 +1,6 @@
 from nicegui import ui, run
 from modules.utils import check_connect, connect_to_device, _is_PC_app
-from modules.configs.settingMaps import cloud2entry
+from gui.components.cloud_settings import set_cloud_settings
 from gui.components.modern_ui import info_tip
 
 
@@ -29,31 +29,7 @@ def set_emulator(config):
     #     res = await run.io_bound(mumu_rm_mu, cfig)
     #     noti_user(res)
 
-    # ============ 游戏运行平台（本地 / 云游戏平台） ============
-    def set_run_platform(platform_name):
-        config.userconfigdict['RUN_PLATFORM'] = platform_name
-        # 切换云平台时自动预填入口activity（不覆盖用户对其他平台入口的手动修改）
-        if platform_name in cloud2entry and config.userconfigdict.get('CLOUD_PLATFORM_ENTRY') != cloud2entry[platform_name]:
-            config.userconfigdict['CLOUD_PLATFORM_ENTRY'] = cloud2entry[platform_name]
-
-    with ui.card():
-        ui.label(config.get_text("config_run_platform")).style('font-size: large')
-        # 平台选项动态生成：LOCAL + 所有已注册的云平台（i18n key 约定 config_run_platform_{平台小写}）
-        platform_options = {"LOCAL": config.get_text("config_run_platform_local")}
-        for _p in cloud2entry.keys():
-            platform_options[_p] = config.get_text(f"config_run_platform_{_p.lower()}")
-        ui.radio(platform_options,
-            value=config.userconfigdict['RUN_PLATFORM'], on_change=lambda a:set_run_platform(a.value)).props('inline')
-        # 云游戏模式子选项
-        with ui.column().bind_visibility_from(config.userconfigdict, "RUN_PLATFORM", lambda v: str(v).startswith("CLOUD_")):
-            ui.input(config.get_text("config_cloud_entry")).bind_value(config.userconfigdict, 'CLOUD_PLATFORM_ENTRY').style('width: 420px')
-            ui.input(config.get_text("config_cloud_game_name")).bind_value(config.userconfigdict, 'CLOUD_GAME_NAME').style('width: 420px')
-            ui.number(config.get_text("config_cloud_stream_timeout"), min=60, precision=0, step=10).bind_value(config.userconfigdict, "CLOUD_STREAM_TIMEOUT", forward=lambda x: int(x)).style("width: 240px")
-            ui.number(config.get_text("config_cloud_recovery_times"), min=1, max=10, precision=0, step=1).bind_value(config.userconfigdict, "CLOUD_RECOVERY_MAX_TIMES", forward=lambda x: int(x)).style("width: 240px")
-            # 仅国服提醒
-            ui.label(config.get_text("cloud_notice_cn_only")).style('color: red; font-size: medium')\
-                .bind_visibility_from(config.userconfigdict, "SERVER_TYPE", lambda v: v != "CN")
-            ui.label(config.get_text("cloud_notice_update_invalid")).style('color: orange; font-size: medium')
+    set_cloud_settings(config)
 
     with ui.row().bind_visibility_from(config.userconfigdict, "SERVER_TYPE", lambda v: not _is_PC_app(v) and config.userconfigdict.get("RUN_PLATFORM", "LOCAL") == "LOCAL"):
     #  大更新配置

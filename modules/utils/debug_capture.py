@@ -43,13 +43,19 @@ def _capture():
     """把当前全局截图复制到诊断目录；任何异常只记日志，绝不影响主流程"""
     import modules.utils as MU
     try:
-        src = MU.get_config_screenshot_name()
-        if not src or not os.path.exists(src):
-            return
         os.makedirs(_DIR, exist_ok=True)
         ts = _time.strftime("%m%d_%H%M%S")
         dst = os.path.join(_DIR, "runfail_{}_{}.png".format(ts, _find_caller()))
-        shutil.copy(src, dst)
+        if MU.config.userconfigdict.get("SCREENSHOT_METHOD") == "pipe":
+            import cv2
+            frame = MU.get_screenshot_cv_data()
+            if frame is None or not cv2.imwrite(dst, frame):
+                return
+        else:
+            src = MU.get_config_screenshot_name()
+            if not src or not os.path.exists(src):
+                return
+            shutil.copy(src, dst)
         MU.logging.warn("run_until 超时，已保存现场截图: {}".format(dst))
     except Exception as e:
         try:
@@ -58,7 +64,7 @@ def _capture():
             pass
 
 
-def install():
+def install(enabled=True):
     """
     包装 logic_run_until：失败返回 False 时自动截图。
 
@@ -69,6 +75,16 @@ def install():
     - Task.py 已导入：它在自己命名空间绑定了旧引用，需重新绑定
     """
     global _installed, _orig
+    if not enabled:
+        if _installed:
+            import modules.utils as MU
+            wrapped = MU.logic_run_until
+            MU.logic_run_until = _orig
+            task_mod = sys.modules.get("modules.AllTask.Task")
+            if task_mod is not None and getattr(task_mod, "logic_run_until", None) is wrapped:
+                task_mod.logic_run_until = _orig
+            _installed = False
+        return
     if _installed:
         return
     import modules.utils as MU
